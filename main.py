@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timezone , timedelta
 from pathlib import Path
 from typing import Optional
 from db import get_conn, init_db
@@ -7,7 +7,9 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-
+# Türkiye saati (UTC+3)
+tr_saati = timezone(timedelta(hours=3))
+ne_zaman = datetime.now(tr_saati).strftime("%Y-%m-%d %H:%M:%S")
 app = FastAPI(title="Kış Kalkanı API", version="1.0.0")
 
 app.add_middleware(
@@ -147,8 +149,7 @@ def update_yol_durum(yol_id: str, body: DurumGuncelle):
         raise HTTPException(status_code=404, detail="Yol bulunamadı.")
 
     eski_durum = yol["durum"]
-    ne_zaman = datetime.now(timezone.utc).isoformat()
-
+    ne_zaman = datetime.now(tr_saati).strftime("%Y-%m-%d %H:%M:%S")
     conn.execute("UPDATE yollar SET durum = ? WHERE id = ?", (body.durum, yol_id))
     conn.execute("""
         INSERT INTO yol_gecmisi (yol_id, kim, ne_zaman, eski_durum, yeni_durum, gerekce)
