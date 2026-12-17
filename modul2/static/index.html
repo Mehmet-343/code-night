@@ -17,12 +17,18 @@
   <header class="flex flex-wrap items-center justify-between gap-3 mb-5">
     <div>
       <h1 class="text-2xl font-bold tracking-tight text-white">Kış Kalkanı</h1>
-      <p class="text-sm text-slate-400">Bitlis Köy Yolları & Hastane Erişim Karar Destek Sistemi — Modül 1</p>
+      <p class="text-sm text-slate-400">Bitlis Köy Yolları & Hastane Erişim Karar Destek Sistemi — Modül 2</p>
     </div>
-    <div class="flex gap-2 text-xs">
-      <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">● Açık</span>
-      <span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">● Riskli</span>
-      <span class="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">● Kapalı</span>
+    <div class="flex flex-wrap items-center gap-3">
+      <div class="flex items-center gap-2 text-xs bg-[#0f1424] border border-slate-700 rounded-lg px-2.5 py-1.5">
+        <label for="saatSecici" class="font-semibold text-slate-200">Saat (Risk Motoru):</label>
+        <select id="saatSecici" class="bg-[#080a12] border border-slate-700 rounded px-2 py-0.5 text-white"></select>
+      </div>
+      <div class="flex gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">● Açık</span>
+        <span class="px-2.5 py-1 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30">● Riskli</span>
+        <span class="px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">● Kapalı</span>
+      </div>
     </div>
   </header>
 
@@ -87,7 +93,7 @@
 
     <section class="bg-[#0f1424] border border-slate-800 rounded-xl p-4">
       <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h2 class="text-sm font-semibold text-white">Yollar (1.3)</h2>
+        <h2 class="text-sm font-semibold text-white">Yollar (1.3 / 2.4)</h2>
         <div class="flex gap-2 text-xs">
           <select id="filtreDurum" class="bg-[#080a12] border border-slate-700 rounded px-2 py-1">
             <option value="">Tüm Durumlar</option>
@@ -119,10 +125,20 @@
     const map = L.map('map').setView([38.45, 42.20], 9);
     L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
       attribution: '&copy; OpenStreetMap'
-     }).addTo(map);
+    }).addTo(map);
 
     const durumRenk = { acik: '#10b981', riskli: '#f59e0b', kapali: '#f43f5e' };
     let tumYerlesimler = {}, layerGroup = L.layerGroup().addTo(map);
+
+    const saatSelect = document.getElementById('saatSecici');
+    for (let i = 0; i < 24; i++) {
+      const s = String(i).padStart(2, '0') + ':00';
+      const opt = document.createElement('option');
+      opt.value = s;
+      opt.textContent = s;
+      if (s === '07:00') opt.selected = true;
+      saatSelect.appendChild(opt);
+    }
 
     async function yukleYerlesimler() {
       const ilce = document.getElementById('filtreIlce').value;
@@ -146,18 +162,23 @@
     }
 
     async function yukleYollar() {
-      const p = new URLSearchParams();
       const d = document.getElementById('filtreDurum').value;
       const t = document.getElementById('filtreTip').value;
       const b = document.getElementById('filtreBolge').value;
-      if (d) p.set('durum', d); if (t) p.set('tip', t); if (b) p.set('hava_bolgesi', b);
-      const data = await fetch('/api/yollar?' + p.toString()).then(r => r.json());
+      const saat = saatSelect.value;
+
+      let data = await fetch(`/api/risk?saat=${encodeURIComponent(saat)}`).then(r => r.json());
 
       const selBolge = document.getElementById('filtreBolge');
       if (!selBolge.options.length) {
         const bolgeler = [...new Set(data.map(x => x.hava_bolgesi))];
         selBolge.innerHTML = '<option value="">Tüm Bölgeler</option>' + bolgeler.map(i => `<option value="${i}">${i}</option>`).join('');
       }
+
+      if (d) data = data.filter(x => x.durum === d);
+      if (t) data = data.filter(x => (x.tip || '').toLowerCase() === t.toLowerCase());
+      if (b) data = data.filter(x => (x.hava_bolgesi || '').toLowerCase() === b.toLowerCase());
+
       const yolSec = document.getElementById('yolSec');
       const prev = yolSec.value;
       yolSec.innerHTML = data.map(y => `<option value="${y.id}">${y.id}: ${y.baslangic} ↔ ${y.bitis} (${y.durum})</option>`).join('');
@@ -167,7 +188,7 @@
         <tr class="hover:bg-slate-800/50 cursor-pointer" onclick="yolSecildi('${y.id}')">
           <td class="py-1.5 font-mono text-white">${y.id}</td>
           <td>${y.baslangic} ↔ ${y.bitis}</td><td>${y.tip}</td><td>${y.uzunluk_km} km</td>
-          <td style="color:${durumRenk[y.durum]}">${y.durum}</td>
+          <td style="color:${durumRenk[y.durum]}">${y.durum}${y.skor !== undefined ? ` (${y.skor})` : ''}</td>
         </tr>`).join('');
 
       cizHarita(data);
@@ -181,7 +202,7 @@
         const line = L.polyline([[a.lat, a.lon], [b.lat, b.lon]], {
           color: durumRenk[y.durum] || '#94a3b8', weight: 4, opacity: 0.9
         }).addTo(layerGroup);
-        line.bindPopup(`<b>${y.id}</b><br>${a.ad} ↔ ${b.ad}<br>Durum: ${y.durum}<br>Tip: ${y.tip} | ${y.uzunluk_km} km`);
+        line.bindPopup(`<b>${y.id}</b><br>${a.ad} ↔ ${b.ad}<br>Durum: ${y.durum}${y.skor !== undefined ? ` (Skor: ${y.skor})` : ''}<br>Tip: ${y.tip} | ${y.uzunluk_km} km`);
         line.on('click', () => yolSecildi(y.id));
       });
       Object.values(tumYerlesimler).forEach(y => {
@@ -239,7 +260,7 @@
     });
 
     ['filtreIlce','siralaYerlesim'].forEach(id => document.getElementById(id).addEventListener('change', yukleYerlesimler));
-    ['filtreDurum','filtreTip','filtreBolge'].forEach(id => document.getElementById(id).addEventListener('change', yukleYollar));
+    ['filtreDurum','filtreTip','filtreBolge','saatSecici'].forEach(id => document.getElementById(id).addEventListener('change', yukleYollar));
 
     (async () => { await yukleYerlesimler(); await yukleYollar(); })();
   </script>

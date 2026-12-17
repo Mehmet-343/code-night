@@ -7,7 +7,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-# Türkiye saati (UTC+3)
+from risk_motoru import (
+    en_yakin_hastane_rota,
+    hava_bul,
+    tum_yollari_degerlendir,
+    yukle_json,
+)
 tr_saati = timezone(timedelta(hours=3))
 ne_zaman = datetime.now(tr_saati).strftime("%Y-%m-%d %H:%M:%S")
 app = FastAPI(title="Kış Kalkanı API", version="1.0.0")
@@ -189,3 +194,43 @@ if static_dir.exists():
 @app.get("/")
 def index():
     return FileResponse(static_dir / "index.html")
+
+def _manuel_durumlar_db() -> dict:
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT id, durum FROM yollar").fetchall()
+        return {r["id"]: r["durum"] for r in rows}
+    finally:
+        conn.close()
+
+
+@app.get("/hava")
+def get_hava(ilce: str = Query(...), saat: str = Query(...)):
+    hava_verisi = yukle_json("hava.json")
+    kayit = hava_bul(hava_verisi, ilce, saat)
+    if not kayit:
+        raise HTTPException(status_code=404, detail="Hava verisi bulunamadı")
+    return kayit
+
+
+@app.get("/api/risk")
+def get_risk(saat: str = Query("07:00")):
+    yollar = yukle_json("yollar.json")
+    hava_verisi = yukle_json("hava.json")
+    manuel = _manuel_durumlar_db()
+    return tum_yollari_degerlendir(yollar, hava_verisi, saat, manuel)
+
+
+@app.get("/api/rota")
+def get_rota(
+    kaynak: str = Query(...),
+    arac: str = Query("standart"),
+    saat: str = Query("07:00"),
+):
+    if arac not in ("standart", "4x4"):
+        raise HTTPException(status_code=400, detail="arac 'standart' veya '4x4' olmalı")
+    yerlesimler = yukle_json("yerlesimler.json")
+    yollar = yukle_json("yollar.json")
+    hava_verisi = yukle_json("hava.json")
+    manuel = _manuel_durumlar_db()
+    return en_yakin_hastane_rota(kaynak, arac, saat, yerlesimler, yollar, hava_verisi, manuel)
