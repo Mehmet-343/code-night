@@ -9,6 +9,9 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: modul2
     steps:
       - name: Kodu indir
         uses: actions/checkout@v4
@@ -21,7 +24,7 @@ jobs:
       - name: Bağımlılıkları yükle
         run: |
           python -m pip install --upgrade pip
-          pip install -r modul2/requirements.txt pytest
+          pip install -r requirements.txt pytest
 
       - name: Testleri çalıştır
-        run: pytest modul2/tests -v
+        run: pytest -v
