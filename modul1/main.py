@@ -7,7 +7,6 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
-# Türkiye saati (UTC+3)
 tr_saati = timezone(timedelta(hours=3))
 ne_zaman = datetime.now(tr_saati).strftime("%Y-%m-%d %H:%M:%S")
 app = FastAPI(title="Kış Kalkanı API", version="1.0.0")
