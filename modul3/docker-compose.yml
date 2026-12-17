@@ -1,0 +1,19 @@
+services:
+  cekirdek:
+    build: ./cekirdek_servis
+    container_name: kis-kalkani-cekirdek
+    ports:
+      - "8001:8001"
+    environment:
+      - SHARED_API_KEY=${SHARED_API_KEY:-kis-kalkani-gizli-anahtar-2026}
+
+  ajan:
+    build: ./ajan_servis
+    container_name: kis-kalkani-ajan
+    ports:
+      - "8002:8002"
+    environment:
+      - CEKIRDEK_URL=http://cekirdek:8001
+      - SHARED_API_KEY=${SHARED_API_KEY:-kis-kalkani-gizli-anahtar-2026}
+    depends_on:
+      - cekirdek
