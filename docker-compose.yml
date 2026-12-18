@@ -1,6 +1,6 @@
 services:
   cekirdek:
-    build: ./cekirdek_servis
+    build: ./cekirdek
     container_name: kis-kalkani-cekirdek
     ports:
       - "8001:8001"
@@ -8,7 +8,7 @@ services:
       - SHARED_API_KEY=${SHARED_API_KEY:-kis-kalkani-gizli-anahtar-2026}
 
   ajan:
-    build: ./ajan_servis
+    build: ./ajan
     container_name: kis-kalkani-ajan
     ports:
       - "8002:8002"
